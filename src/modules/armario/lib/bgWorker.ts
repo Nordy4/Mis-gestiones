@@ -28,7 +28,7 @@ ctx.onmessage = async (e) => {
       device: 'cpu',
       model: 'isnet_quint8',
       output: { format: 'image/png' },
-      progress: (key, current, total) => ctx.postMessage({ id, type: 'progress', key, current, total }),
+      progress: (key: string, current: number, total: number) => ctx.postMessage({ id, type: 'progress', key, current, total }),
     });
     ctx.postMessage({ id, type: 'done', blob: out });
   } catch (err) {

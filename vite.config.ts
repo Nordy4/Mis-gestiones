@@ -42,7 +42,12 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev'),
   },
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      // @imgly/background-removal usa la API de zod 3. package.json fuerza zod ≥ 4.6.6 (aviso de
+      // seguridad en las anteriores), que trae esa API en `zod/v3`.
+      { find: /^zod$/, replacement: 'zod/v3' },
+    ],
   },
   // Workers como módulos ES (el de quitar fondos hace imports dinámicos).
   worker: { format: 'es' },
