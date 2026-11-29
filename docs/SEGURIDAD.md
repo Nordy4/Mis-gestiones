@@ -22,7 +22,7 @@ una cuenta (la tuya) y el registro público está cerrado.
 | Cabeceras | 🔧 Arreglado | No había ninguna. CSP + `no-referrer` en la app, bloqueo de iframes (clickjacking) y cabeceras completas para Vercel. |
 | Cookies | ✅ No aplica | La app no usa cookies. La sesión va en el almacenamiento del navegador, protegido por la CSP. |
 | Límite de peticiones | ⚠️ Parcial | Supabase limita los intentos de inicio de sesión. Las funciones tienen límites de tamaño y tiempo. El calendario es público pero con un token imposible de adivinar. |
-| Archivos | 🔧 Arreglado | Importar copia: límite de 20 MB (se valida antes de borrar nada, como ya hacía). No se suben archivos a ningún servidor. |
+| Archivos | 🔧 Arreglado | Importar copia: límite de 20 MB (se valida antes de borrar nada, como ya hacía). Las fotos del Armario se suben a un bucket privado de Supabase (solo imágenes ≤ 2 MB, cada usuario en su carpeta). |
 | Pagos en servidor | ✅ No aplica | La app no cobra ni procesa pagos. |
 | Dependencias | ⚠️ Aceptado | 0 vulnerabilidades en lo que llega al navegador. 13 avisos solo en herramientas de compilación (ver abajo). |
 | Secretos en Git | ✅ Bien | Revisado todo el historial: sin claves secretas, tokens ni `.env`. |
@@ -119,6 +119,13 @@ Supabase le inyecta (no está en el código ni en Git).
   versión corregida y solo se usan al compilar con patrones nuestros; no llegan al navegador.
 - **`style-src 'unsafe-inline'`** en la CSP: necesario para los estilos en línea de React/Recharts.
   No permite ejecutar código.
+- **Worker de quitar fondos del Armario** (`modules/armario/lib/bgWorker.ts`): la librería
+  (@imgly/background-removal) usa `new Function` y carga WebAssembly desde `blob:` con lo que
+  descarga de `staticimgly.com`. Para no relajar la CSP de la app, va en un Web Worker, que no hereda
+  la `<meta>` de la página: en GitHub Pages el worker no tiene CSP y en Vercel lleva la suya propia
+  (`/assets/bgWorker-*`). El worker solo recibe una imagen y devuelve otra: sin DOM, sesión ni BD.
+- **Fotos del Armario en Supabase Storage**: bucket privado `files`, solo imágenes ≤ 2 MB, y cada
+  usuario solo lee y escribe `<su user_id>/…` (políticas en `supabase/schema.sql`).
 - **Sesión en el almacenamiento del navegador** (estándar de Supabase): un XSS podría leerla; por
   eso la CSP bloquea scripts ajenos y en línea.
 - **El enlace del calendario es público por diseño** (Google no inicia sesión). Solo da acceso a los

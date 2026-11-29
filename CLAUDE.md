@@ -2,7 +2,7 @@
 
 PWA personal (uso en Android, una mano, modo oscuro) organizada como un **hub de módulos**:
 una tarjeta en el inicio por cada área de la vida. Módulos: **Gym**, **Deudas**, **Trabajo**, **Compras**,
-**Gastos fijos** y **Rutas**.
+**Gastos fijos**, **Rutas** y **Armario**.
 Idioma de la UI y de los comentarios: **español**.
 
 ## Stack
@@ -279,6 +279,36 @@ que un módulo nuevo se sincroniza solo, sin código extra.
   `GEMINI_API_KEY`, `ORS_API_KEY` y opcional `GEMINI_MODEL` (por defecto `gemini-flash-latest`).
   Cliente: `data/aiRoute.ts`. La ruta solo se guarda si pulsas «Guardar ruta» (nombre + enlace).
 
+### Archivos (fotos) — `src/core/sync/files.ts`
+
+- Los registros guardan solo el **id** del archivo; el contenido va en la tabla `core_files`
+  (`id, blob, uploaded 0/1`, no se sincroniza como registro) y en Supabase Storage, bucket privado
+  `files`, ruta `<user_id>/<id>` (políticas por carpeta en `supabase/schema.sql`; solo imágenes ≤ 2 MB).
+- `saveFile(blob)` → id (local, `uploaded: 0`); la sincronización llama a `uploadPendingFiles` **antes**
+  de subir registros. `getFileBlob`/`useFileUrl(id)` leen de local o descargan y cachean.
+  `deleteFile` borra local y nube (si falla, queda huérfano). **No van en la copia JSON.**
+
+### Módulo Armario
+
+- Pestañas (`ArmarioTabs`): **Armario** (`/armario`) y **Outfits** (`/armario/outfits`). Otras rutas
+  (`armario/paths.ts`): `/armario/seccion/:id` (cuadrícula), `/armario/outfit/nuevo` y `/armario/outfit/:id`.
+- Tablas: `armario_sections` (editables; seed con ids fijos `seccion-<slug>` para no duplicar entre
+  dispositivos), `armario_garments` (`sectionId`, `name` opcional, `photoId`, `note`, `archivedAt`) y
+  `armario_outfits` (`name`, `garmentIds` en orden de elección, varias de la misma sección).
+  Borrar prenda/outfit = archivar; una sección solo se borra vacía. Los outfits muestran las prendas
+  borradas atenuadas con «Ya no está».
+- **Foto con fondo blanco** (`lib/photo.ts`): reduce a 1024 px → quita el fondo **en el móvil** con
+  `@imgly/background-removal` (modelo `isnet_quint8`, CPU; la GPU no fue más rápida) → recorta la
+  prenda por el alfa → la centra en un cuadrado blanco de 800 px (WebP). Si falla, avisa y usa la
+  foto original recortada a cuadrado; el usuario puede alternar «Fondo blanco / Foto original».
+  La librería va en un **Web Worker** (`lib/bgWorker.ts`) porque usa `new Function` y WebAssembly
+  desde `blob:`: así la CSP de la app no se relaja (ver docs/SEGURIDAD.md). El modelo (~40 MB)
+  se descarga de `staticimgly.com` la primera vez y Workbox lo cachea (`armario-ia`). En el PC de
+  pruebas tarda ~20 s por foto (sin multihilo: no hay cross-origin isolation). Licencia AGPL-3.0.
+- `GarmentSheet` (añadir/editar: Hacer foto / Galería, sección en chips, nombre y nota) se usa
+  mediante `useGarmentEditor` (hoja + confirmación de borrado). `SectionsSheet`: renombrar tocando
+  el nombre, subir/bajar, borrar y añadir.
+
 ### Componentes compartidos útiles para módulos nuevos
 
 - `core/components/MoneyField` — campo de importe en euros (Deudas, Gastos fijos).
@@ -292,7 +322,8 @@ que un módulo nuevo se sincroniza solo, sin código extra.
 - **Nunca** una clave secret/service_role en el código ni en Git. Solo la publishable.
 - Todo `href`/`src` con datos de usuario pasa por `safeHttpUrl` (core/lib/links): nada de `javascript:`.
 - CSP en `vite.config.ts` (`CSP`) y en `vercel.json`: si la app necesita hablar con otro dominio,
-  añádelo a `connect-src` en los dos sitios (si no, el navegador lo bloquea).
+  añádelo a `connect-src` en los dos sitios (si no, el navegador lo bloquea). Excepción: el worker
+  de quitar fondos del Armario tiene su propia CSP (no hereda la `<meta>`).
 - Validación en servidor: restricciones en `supabase/schema.sql`; Edge Functions con límites de
   tamaño, CORS solo para la app (`ALLOWED_ORIGINS` en link-preview) y errores genéricos.
 - `calendar-feed` va sin JWT a propósito (token privado en la URL); `link-preview` y `route-ai` con

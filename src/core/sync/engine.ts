@@ -3,6 +3,7 @@ import { db, metaTable, syncShadowTable } from '@/core/db/db';
 import { modules } from '@/modules/registry';
 import { onLocalChange, whileApplyingRemote } from './changes';
 import { SYNC_TABLE, supabase } from './client';
+import { uploadPendingFiles } from './files';
 import { hashJson, stableStringify } from './stable';
 
 /**
@@ -229,6 +230,8 @@ async function runSync(): Promise<void> {
   setStatus({ state: 'syncing', email: session.user.email ?? null, error: null });
   try {
     const userId = session.user.id;
+    // Fotos primero: así un registro nunca llega a otro dispositivo antes que su archivo.
+    await uploadPendingFiles(userId);
     if (!(await metaTable().get(LAST_PULL_KEY))) await firstSync(userId);
     else {
       await push(userId);

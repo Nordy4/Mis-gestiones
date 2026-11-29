@@ -109,3 +109,27 @@ $$;
 -- No es pública: solo la llama la Edge Function calendar-feed con service_role.
 revoke all on function public.gastos_feed_items(text) from public, anon, authenticated;
 grant execute on function public.gastos_feed_items(text) to service_role;
+
+-- Archivos de la app (fotos del Armario). Bucket privado `files`: cada usuario solo lee y
+-- escribe en su carpeta `<user_id>/…` (core/sync/files.ts). Solo imágenes de hasta 2 MB.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('files', 'files', false, 2097152, array['image/webp', 'image/jpeg', 'image/png'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "files: leer lo mío" on storage.objects;
+create policy "files: leer lo mío" on storage.objects for select to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "files: subir lo mío" on storage.objects;
+create policy "files: subir lo mío" on storage.objects for insert to authenticated
+  with check (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "files: cambiar lo mío" on storage.objects;
+create policy "files: cambiar lo mío" on storage.objects for update to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "files: borrar lo mío" on storage.objects;
+create policy "files: borrar lo mío" on storage.objects for delete to authenticated
+  using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);

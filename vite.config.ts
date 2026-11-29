@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-/** Único servidor externo con el que habla la app (datos, sesión y Edge Functions). */
+/** Servidor de la app: datos, sesión, fotos (Storage) y Edge Functions. */
 const SUPABASE_ORIGIN = 'https://qakodusxnrwkersrvgxt.supabase.co';
 
 /**
@@ -14,6 +14,9 @@ const SUPABASE_ORIGIN = 'https://qakodusxnrwkersrvgxt.supabase.co';
  * - script-src 'self': solo los scripts de la app (el build no tiene scripts en línea).
  * - img-src https:: fotos de productos de cualquier tienda (módulo Compras).
  * - style-src 'unsafe-inline': estilos en línea de React/Recharts (no ejecutan código).
+ * El worker de quitar fondos del Armario (modules/armario/lib/bgWorker.ts) no hereda esta <meta>:
+ * descarga el modelo de staticimgly.com y necesita eval/WebAssembly. En Vercel lleva su propia
+ * CSP (vercel.json → /assets/bgWorker-*).
  */
 export const CSP = [
   "default-src 'self'",
@@ -41,6 +44,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Workers como módulos ES (el de quitar fondos hace imports dinámicos).
+  worker: { format: 'es' },
   plugins: [
     react(),
     tailwindcss(),
@@ -80,7 +85,23 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // Versión WebGPU del motor ONNX: el Armario usa la de CPU (más fiable en Android).
+        globIgnores: ['**/ort.webgpu*'],
         navigateFallback: 'index.html',
+        // El modelo de quitar fondos (~40 MB) se descarga la primera vez y se guarda aquí:
+        // así el Armario quita fondos sin conexión. Los archivos llevan versión en la URL.
+        runtimeCaching: [
+          {
+            // Regex y no función: Workbox la copia como texto al sw.js.
+            urlPattern: /^https:\/\/staticimgly\.com\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'armario-ia',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 60, maxAgeSeconds: 365 * 24 * 3600 },
+            },
+          },
+        ],
       },
     }),
   ],

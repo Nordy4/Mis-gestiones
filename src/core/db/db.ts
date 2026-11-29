@@ -20,10 +20,23 @@ export interface SyncShadowEntry {
   hash: string;
 }
 
+/**
+ * Archivo binario (p. ej. foto de una prenda). Los registros de los módulos solo guardan su `id`;
+ * el contenido vive aquí y en Supabase Storage (core/sync/files.ts). `uploaded`: 0 = falta subirlo.
+ */
+export interface StoredFile {
+  id: string;
+  blob: Blob;
+  uploaded: 0 | 1;
+  createdAt: string;
+}
+
 export const coreSchema = {
   core_meta: 'key',
   core_sync_shadow: 'key',
+  core_files: 'id, uploaded',
 };
 
 export const metaTable = () => db.table<MetaEntry, string>('core_meta');
 export const syncShadowTable = () => db.table<SyncShadowEntry, string>('core_sync_shadow');
+export const filesTable = () => db.table<StoredFile, string>('core_files');

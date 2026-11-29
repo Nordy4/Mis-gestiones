@@ -23,6 +23,15 @@
       ]
     },
     {
+      "source": "/assets/bgWorker-(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; connect-src 'self' blob: https://staticimgly.com; object-src 'none'"
+        }
+      ]
+    },
+    {
       "source": "/(sw.js|registerSW.js|manifest.webmanifest|index.html)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
