@@ -4,7 +4,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'warning';
 type Size = 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-gradient text-white shadow-lg shadow-accent-strong/30 active:brightness-90',
+  primary: 'bg-accent text-accent-ink active:bg-accent-strong',
   secondary: 'bg-surface-2 text-text active:bg-white/15',
   ghost: 'bg-transparent text-text active:bg-surface-2',
   danger: 'bg-danger/15 text-danger active:bg-danger/25',

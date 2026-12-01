@@ -70,7 +70,7 @@ function VariantMenu({ exercise, variants, selectedId }: VariantMenuProps) {
           role="listbox"
           aria-label={`Variantes de ${exercise.name}`}
           style={{ width: MENU_WIDTH }}
-          className={`glass-panel absolute top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-2xl py-1 shadow-xl ${
+          className={`panel absolute top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-2xl py-1 shadow-xl ${
             alignRight ? 'right-0' : 'left-0'
           }`}
         >

@@ -154,7 +154,7 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
                 <p className="text-sm font-medium">{step.label}</p>
                 {step.ratio !== undefined && (
                   <div className="mx-auto mt-3 h-1.5 w-40 overflow-hidden rounded-full bg-black/10">
-                    <div className="h-full bg-accent-gradient" style={{ width: `${Math.round(step.ratio * 100)}%` }} />
+                    <div className="h-full bg-accent"style={{ width: `${Math.round(step.ratio * 100)}%` }} />
                   </div>
                 )}
               </div>
@@ -191,7 +191,7 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
                 aria-checked={mode === m}
                 onClick={() => mode !== m && void processPhoto(original, m)}
                 className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl ${
-                  mode === m ? 'bg-accent-gradient text-white' : 'text-muted'
+                  mode === m ? 'bg-accent text-accent-ink' : 'text-muted'
                 }`}
               >
                 {m === 'white' ? (
@@ -219,7 +219,7 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
                 aria-checked={sectionId === s.id}
                 onClick={() => setSectionId(s.id)}
                 className={`h-11 rounded-full px-4 text-sm font-medium ${
-                  sectionId === s.id ? 'bg-accent-gradient text-white' : 'bg-surface-2 text-text active:bg-white/15'
+                  sectionId === s.id ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-text active:bg-white/15'
                 }`}
               >
                 {s.name}

@@ -11,6 +11,13 @@ function parseDateKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Suma (o resta) días a una fecha YYYY-MM-DD. */
+export function shiftDays(key: string, days: number): string {
+  const d = parseDateKey(key);
+  d.setDate(d.getDate() + days);
+  return todayKey(d);
+}
+
 /** "lun, 15 nov 2026" */
 export function formatDateLong(key: string): string {
   return parseDateKey(key).toLocaleDateString('es-ES', {

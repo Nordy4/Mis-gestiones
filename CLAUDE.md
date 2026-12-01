@@ -11,13 +11,20 @@ Idioma de la UI y de los comentarios: **español**.
 - Tailwind CSS 4 vía `@tailwindcss/vite`. Tokens de color en `src/index.css` (`@theme`):
   `bg`, `surface`, `surface-2`, `border`, `text`, `muted`, `accent`, `accent-strong`, `danger`.
   Usa siempre estos tokens (`bg-surface`, `text-muted`…) en vez de colores sueltos.
-- **Estética "Aurora" (glass, elegida por el usuario)**: fondo gris `#141418` con aurora
-  morada/índigo arriba (degradados en el `body`, que no hace scroll); `surface`, `surface-2` y
-  `border` son blancos translúcidos (cristal). Utilidades en `index.css`: `glass-card` (tarjetas
-  destacadas, p. ej. inicio), `glass-panel` (barra inferior flotante y `Sheet`) y
-  `bg-accent-gradient` (botón principal, iconos del inicio, días marcados; texto blanco). La barra
-  inferior de `Screen` es una píldora flotante; `BottomTabs` va dentro con la pestaña activa
-  resaltada. Recharts necesita hex: `ProgressChart` repite los colores sólidos equivalentes.
+- **Estética "Panel de vida" (elegida por el usuario, sustituye a la antigua "Aurora" de cristal)**:
+  fondo casi negro `#0b0b0f`, tarjetas sólidas (`surface` #14141b, borde fino) y el morado
+  `accent` como único acento. Sobre el morado el texto va oscuro (`text-accent-ink`), no blanco
+  (contraste). Fuentes empaquetadas con @fontsource (offline, sin tocar la CSP): Inter (`font-sans`)
+  y Space Grotesk (`font-display`, títulos y cifras; utilidad `num` = Space Grotesk + tabular).
+  Utilidades en `index.css`: `card` (tarjetas del Panel), `panel` (barra inferior flotante, `Sheet`,
+  menús). Recharts necesita hex: `ProgressChart` repite los colores sólidos equivalentes.
+- **Barra lateral** (`pages/AppShell.tsx` + `pages/ModuleNav.tsx`, elemento raíz del router): Panel,
+  un enlace por módulo (orden del registry, con `useBadge` opcional), Ajustes y estado de la
+  sincronización. Fija en escritorio (`lg`); en el móvil es un cajón que abre el botón **Módulos**,
+  siempre a la izquierda de la barra inferior de `Screen` (`core/components/menu.ts`).
+- **Panel** (inicio, `HomeScreen`): una tarjeta por módulo (`ModuleDefinition.widget`, hecha con
+  `core/components/WidgetCard`). Móvil: dos por fila, compactas (lo secundario con `hidden lg:…`);
+  escritorio: rejilla `auto-fill` de 300 px, Trabajo ocupa dos columnas (`wide`).
 - React Router 8 con **`createHashRouter`** (URLs `#/gym/...`). Así el mismo build sirve en
   Vercel, GitHub Pages o cualquier hosting estático sin reglas de redirección. `base: './'` en Vite.
 - IndexedDB con Dexie 4 + `dexie-react-hooks` (`useLiveQuery`), sincronizado con Supabase
@@ -348,7 +355,8 @@ que un módulo nuevo se sincroniza solo, sin código extra.
 
 - Mobile-first, ancho máximo `max-w-xl`. Objetivos táctiles ≥ 44px (`size-11`, `h-11`, `h-14`).
 - Toda pantalla usa `<Screen title backTo=… actions=… footer=…>`. **Cada pantalla tiene `backTo`**
-  salvo el inicio. Las acciones principales van en `footer` (zona del pulgar).
+  salvo el inicio. Las acciones principales van en `footer` (zona del pulgar), a la derecha del
+  botón "Módulos" que `Screen` pone siempre en el móvil.
 - Formularios y confirmaciones en `<Sheet>` / `<ConfirmSheet>` (panel inferior), no en modales centrados.
 - Pesos en kg, paso de 2,5. Mostrar con `formatKg`, leer inputs con `parseDecimal` (acepta coma).
 - Rutas en español: `/gym/rutina/:id`, `/ajustes`…
@@ -359,8 +367,9 @@ que un módulo nuevo se sincroniza solo, sin código extra.
 2. En `data/schema.ts` define sus tablas con prefijo `<id>_`. Implementa `exportData`, `importData`
    (y `seed` si tiene datos iniciales) y añádelos en `data` del `ModuleDefinition`.
 3. En `index.ts` exporta el `ModuleDefinition` (`id`, `name`, `description`, `icon` de lucide,
-   `color` = `'bg-accent/15 text-accent'` (hoy el inicio pinta todos los iconos con
-   `bg-accent-gradient` y no lo usa), `path`, `routes`, `data`).
+   `color` = `'bg-accent/15 text-accent'` (hoy no se usa), `path`, `routes`, `data`, y
+   `widget` = su tarjeta del Panel en `components/<Id>Widget.tsx` con `WidgetCard`; opcional
+   `useBadge` para el dato junto a su nombre en la barra lateral).
 4. Añádelo al array de `src/modules/registry.ts`.
 5. Si ha añadido tablas, sube `DB_VERSION` en `src/core/db/setup.ts`.
 6. `npm run build` y prueba. El módulo aparece en el inicio y entra solo en la copia de seguridad.

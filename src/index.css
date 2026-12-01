@@ -1,27 +1,30 @@
 @import "tailwindcss";
 
 /*
- * Paleta de la app. Modo oscuro (único modo por ahora). Estética "Aurora" (glass):
- * fondo gris muy oscuro con una aurora morada arriba; superficies translúcidas (cristal) que
- * dejan ver la aurora. surface/surface-2/border son blancos con transparencia, así que funcionan
- * sobre cualquier fondo. Para paneles que tapan contenido usar `glass-panel` (más opaco + blur).
+ * Paleta de la app. Modo oscuro (único modo). Estética "Panel" (elegida por el usuario):
+ * fondo casi negro, tarjetas sólidas con borde fino y el morado como único acento.
+ * Las fuentes vienen de @fontsource (main.tsx): van en el build, funcionan sin conexión.
  */
 @theme {
-  --color-bg: #141418;
-  --color-surface: rgb(255 255 255 / 0.06);
-  --color-surface-2: rgb(255 255 255 / 0.1);
-  --color-border: rgb(255 255 255 / 0.14);
-  --color-text: #f4f4f6;
-  --color-muted: #a6a6b2;
+  --color-bg: #0b0b0f;
+  --color-surface: #14141b;
+  --color-surface-2: #1d1d26;
+  --color-border: #2a2a35;
+  --color-text: #f2f2f5;
+  --color-muted: #a3a3b2;
   /* Acento de toda la app: el mismo morado que identifica a Goyo en Gym. */
   --color-accent: #9d7bf5;
   --color-accent-strong: #8160ea;
+  /* Texto sobre fondo de acento (el blanco sobre este morado no llega al contraste mínimo). */
+  --color-accent-ink: #140d26;
   --color-danger: #ef4444;
   /* Identidad de persona en Gym: morado (yo) y azul pastel (pareja).
      Separación validada también para daltonismo; van siempre con su etiqueta. */
   --color-me: #9d7bf5;
   --color-partner: #8ccbf7;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Cifras grandes (horas, euros, kg) y títulos. */
+  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
 }
 
 @layer base {
@@ -31,15 +34,7 @@
     height: 100%;
   }
   body {
-    @apply text-text font-sans antialiased;
-    /* Aurora morada/índigo arriba sobre el gris. El body no hace scroll (lo hace <main>),
-       así que la aurora se queda quieta detrás del contenido. */
-    background:
-      radial-gradient(60% 38% at 22% 0%, rgb(139 92 246 / 0.42), transparent 75%),
-      radial-gradient(45% 32% at 88% 4%, rgb(99 102 241 / 0.32), transparent 75%),
-      radial-gradient(40% 26% at 60% 22%, rgb(192 132 252 / 0.16), transparent 75%),
-      var(--color-bg);
-    background-color: var(--color-bg);
+    @apply bg-bg text-text font-sans antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
@@ -65,26 +60,23 @@
   }
 }
 
-/* Tarjeta de cristal destacada (inicio, resúmenes): degradado translúcido, borde claro y sombra. */
-@utility glass-card {
-  background: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
-  border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+/* Tarjeta del panel: superficie sólida con borde fino. */
+@utility card {
+  background: var(--color-surface);
+  border: 1px solid #23232d;
 }
 
-/* Panel de cristal que tapa contenido (barra inferior, paneles que suben): más opaco. */
-@utility glass-panel {
-  background: rgb(30 30 38 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.12);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+/* Panel que tapa contenido (barra inferior flotante, paneles que suben, menús). */
+@utility panel {
+  background: #17171f;
+  border: 1px solid var(--color-border);
 }
 
-/* Degradado morado de la marca: botón principal y cuadros de icono del inicio. */
-@utility bg-accent-gradient {
-  background-image: linear-gradient(135deg, #a78bfa, #7c3aed);
+/* Cifras: Space Grotesk, números tabulares y algo más juntas. */
+@utility num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 @utility pb-safe {

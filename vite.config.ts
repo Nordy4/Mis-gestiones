@@ -89,7 +89,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
         // Versión WebGPU del motor ONNX: el Armario usa la de CPU (más fiable en Android).
         globIgnores: ['**/ort.webgpu*'],
         navigateFallback: 'index.html',

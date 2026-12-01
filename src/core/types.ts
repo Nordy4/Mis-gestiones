@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { RouteObject } from 'react-router';
 import type { Transaction } from 'dexie';
@@ -65,4 +66,17 @@ export interface ModuleDefinition {
    */
   shareTarget?: ShareTarget;
   data?: ModuleData;
+  /**
+   * Tarjeta del módulo en el Panel (inicio). Usa `core/components/WidgetCard`. Si falta, el
+   * panel pinta una tarjeta genérica con el nombre y la descripción.
+   */
+  widget?: ComponentType;
+  /** Hook con un dato corto junto al nombre en la barra lateral ("Dentro", "245 €"…). */
+  useBadge?: () => ModuleBadge | null;
+}
+
+export interface ModuleBadge {
+  text: string;
+  /** 'warning' = ámbar con punto (p. ej. estás dentro en Trabajo). Por defecto gris. */
+  tone?: 'muted' | 'warning';
 }

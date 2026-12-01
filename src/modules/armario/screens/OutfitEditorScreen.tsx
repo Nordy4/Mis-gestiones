@@ -150,7 +150,7 @@ export function OutfitEditorScreen() {
                       >
                         <GarmentPhoto photoId={g.photoId} alt={garmentLabel(g) || s.name} />
                         {on && (
-                          <span className="bg-accent-gradient absolute top-1 right-1 grid size-6 place-items-center rounded-full text-white">
+                          <span className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-accent text-accent-ink">
                             <Check className="size-4" />
                           </span>
                         )}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createHashRouter, RouterProvider, useRouteError } from 'react-router';
 import { modules } from '@/modules/registry';
+import { AppShell } from '@/pages/AppShell';
 import { HomeScreen } from '@/pages/HomeScreen';
 import { SettingsScreen } from '@/pages/SettingsScreen';
 import { NotFoundScreen } from '@/core/components/NotFoundScreen';
@@ -24,6 +25,8 @@ function RouteError() {
 const createRouter = () => createHashRouter([
   {
     path: '/',
+    // Barra lateral de módulos alrededor de todas las pantallas.
+    element: <AppShell />,
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomeScreen /> },
