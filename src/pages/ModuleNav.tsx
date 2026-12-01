@@ -3,19 +3,10 @@ import { NavLink } from 'react-router';
 import { LayoutDashboard, Settings, X, type LucideIcon } from 'lucide-react';
 import type { ModuleDefinition } from '@/core/types';
 import { IconButton } from '@/core/components/Button';
+import { AppLogo } from '@/core/components/AppLogo';
 import { useSyncStatus } from '@/core/sync/hooks';
 import { modules } from '@/modules/registry';
 
-/** Logo "Órbita" (mismo dibujo que public/favicon.svg, con fondo morado oscuro). */
-function Logo() {
-  return (
-    <svg viewBox="0 0 120 120" className="size-9 shrink-0" aria-hidden="true">
-      <rect width="120" height="120" rx="28" fill="#1b1726" />
-      <path d="M88 60 A28 28 0 1 1 74 35.75" fill="none" stroke="#9d7bf5" strokeWidth="9" strokeLinecap="round" />
-      <circle cx="84" cy="44" r="7" fill="#9d7bf5" />
-    </svg>
-  );
-}
 
 function NavItem({
   to,
@@ -100,7 +91,7 @@ export function ModuleNav({ onClose }: { onClose?: () => void }) {
   return (
     <nav aria-label="Módulos" className="pt-safe flex h-full w-full flex-col gap-5 overflow-y-auto px-3.5 pb-5">
       <div className="mt-6 flex items-center gap-3 px-1.5">
-        <Logo />
+        <AppLogo />
         <span className="font-display flex-1 text-xl font-bold tracking-tight">Mi Vida</span>
         {onClose && (
           <IconButton label="Cerrar menú" onClick={onClose} className="bg-surface-2 text-[#c9c9d4]">

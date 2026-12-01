@@ -20,8 +20,11 @@ Idioma de la UI y de los comentarios: **español**.
   menús). Recharts necesita hex: `ProgressChart` repite los colores sólidos equivalentes.
 - **Barra lateral** (`pages/AppShell.tsx` + `pages/ModuleNav.tsx`, elemento raíz del router): Panel,
   un enlace por módulo (orden del registry, con `useBadge` opcional), Ajustes y estado de la
-  sincronización. Fija en escritorio (`lg`); en el móvil es un cajón que abre el botón **Módulos**,
-  siempre a la izquierda de la barra inferior de `Screen` (`core/components/menu.ts`).
+  sincronización. Fija en escritorio (`lg`); en el móvil es un cajón que se abre tocando el **logo de
+  la app** (`AppLogo`), arriba a la izquierda de la cabecera de toda `Screen` (`core/components/menu.ts`).
+  No hay barra inferior de navegación (petición del usuario): la barra inferior de `Screen` solo
+  existe si la pantalla pasa `footer` (acciones y pestañas del módulo).
+- Saludo del Panel: "Buenos días/tardes/noches, **Nordy**" (petición del usuario; en Gym sigue Goyo).
 - **Panel** (inicio, `HomeScreen`): una tarjeta por módulo (`ModuleDefinition.widget`, hecha con
   `core/components/WidgetCard`). Móvil: dos por fila, compactas (lo secundario con `hidden lg:…`);
   escritorio: rejilla `auto-fill` de 300 px, Trabajo ocupa dos columnas (`wide`).
@@ -355,8 +358,7 @@ que un módulo nuevo se sincroniza solo, sin código extra.
 
 - Mobile-first, ancho máximo `max-w-xl`. Objetivos táctiles ≥ 44px (`size-11`, `h-11`, `h-14`).
 - Toda pantalla usa `<Screen title backTo=… actions=… footer=…>`. **Cada pantalla tiene `backTo`**
-  salvo el inicio. Las acciones principales van en `footer` (zona del pulgar), a la derecha del
-  botón "Módulos" que `Screen` pone siempre en el móvil.
+  salvo el inicio. Las acciones principales van en `footer` (zona del pulgar).
 - Formularios y confirmaciones en `<Sheet>` / `<ConfirmSheet>` (panel inferior), no en modales centrados.
 - Pesos en kg, paso de 2,5. Mostrar con `formatKg`, leer inputs con `parseDecimal` (acepta coma).
 - Rutas en español: `/gym/rutina/:id`, `/ajustes`…

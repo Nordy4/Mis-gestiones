@@ -14,8 +14,6 @@ import {
 } from '@/core/db/backup';
 import { useSyncStatus } from '@/core/sync/hooks';
 import { SyncSection } from './SyncSection';
-import { HubTabs } from './HubTabs';
-
 type Status = { kind: 'ok' | 'error'; text: string } | null;
 
 function formatDateTime(iso: string) {
@@ -45,7 +43,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <Screen title="Ajustes" backTo="/" footer={<HubTabs />} footerMobileOnly>
+    <Screen title="Ajustes" backTo="/">
       <div className="space-y-4">
         <SyncSection />
 
