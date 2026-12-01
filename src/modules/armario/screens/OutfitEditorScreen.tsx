@@ -10,6 +10,7 @@ import { NotFoundScreen } from '@/core/components/NotFoundScreen';
 import { armarioRepo, useGarments, useGarmentsById, useOutfit, useSections } from '../data/hooks';
 import { GarmentPhoto } from '../components/GarmentPhoto';
 import { armarioPaths } from '../paths';
+import { garmentLabel } from '../lib/label';
 
 /** Crear o editar un outfit: nombre + prendas elegidas libremente de cualquier sección. */
 export function OutfitEditorScreen() {
@@ -106,9 +107,9 @@ export function OutfitEditorScreen() {
                   type="button"
                   onClick={() => toggle(gid)}
                   className="relative block w-full active:opacity-70"
-                  aria-label={`Quitar ${g?.name || 'prenda'}`}
+                  aria-label={`Quitar ${(g && garmentLabel(g)) || 'prenda'}`}
                 >
-                  <GarmentPhoto photoId={g?.photoId ?? null} alt={g?.name || 'Prenda'} className={gone ? 'opacity-40' : ''} />
+                  <GarmentPhoto photoId={g?.photoId ?? null} alt={(g && garmentLabel(g)) || 'Prenda'}className={gone ? 'opacity-40' : ''} />
                   <span className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white">
                     <X className="size-4" />
                   </span>
@@ -144,10 +145,10 @@ export function OutfitEditorScreen() {
                         type="button"
                         onClick={() => toggle(g.id)}
                         aria-pressed={on}
-                        aria-label={g.name || s.name}
+                        aria-label={garmentLabel(g) || s.name}
                         className={`relative block w-full rounded-xl ring-offset-2 ring-offset-bg active:opacity-70 ${on ? 'ring-2 ring-accent' : ''}`}
                       >
-                        <GarmentPhoto photoId={g.photoId} alt={g.name || s.name} />
+                        <GarmentPhoto photoId={g.photoId} alt={garmentLabel(g) || s.name} />
                         {on && (
                           <span className="bg-accent-gradient absolute top-1 right-1 grid size-6 place-items-center rounded-full text-white">
                             <Check className="size-4" />

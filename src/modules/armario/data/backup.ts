@@ -1,4 +1,5 @@
 import { armarioRepo } from './hooks';
+import { cleanPrice } from './dexieRepository';
 import type { ArmarioExport, ClosetSection, Garment, Outfit } from './types';
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object';
@@ -27,8 +28,9 @@ export function parseArmarioExport(data: unknown): ArmarioExport {
     garments: garments.map((g) => ({
       ...(g as Garment),
       sectionId: str(g.sectionId, 100),
-      name: str(g.name, 60),
-      note: str(g.note, 500),
+      brand: str(g.brand, 60),
+      size: str(g.size, 20),
+      priceCents: cleanPrice(g.priceCents),
       photoId: typeof g.photoId === 'string' ? g.photoId : null,
       archivedAt: (g.archivedAt as string | null) ?? null,
     })),

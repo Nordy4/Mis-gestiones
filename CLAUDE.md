@@ -293,7 +293,10 @@ que un módulo nuevo se sincroniza solo, sin código extra.
 - Pestañas (`ArmarioTabs`): **Armario** (`/armario`) y **Outfits** (`/armario/outfits`). Otras rutas
   (`armario/paths.ts`): `/armario/seccion/:id` (cuadrícula), `/armario/outfit/nuevo` y `/armario/outfit/:id`.
 - Tablas: `armario_sections` (editables; seed con ids fijos `seccion-<slug>` para no duplicar entre
-  dispositivos), `armario_garments` (`sectionId`, `name` opcional, `photoId`, `note`, `archivedAt`) y
+  dispositivos), `armario_garments` (`sectionId`, `photoId`, `archivedAt` y tres campos opcionales
+  pedidos por el usuario: `brand`, `size` texto libre y `priceCents` céntimos o null; sustituyen a los
+  antiguos `name`/`note`, que pueden quedar en registros viejos pero no se usan; `withDefaults` completa
+  los que faltan al leer; texto bajo la foto con `lib/label.ts` → "Levi's · T. 32", precio en la sección) y
   `armario_outfits` (`name`, `garmentIds` en orden de elección, varias de la misma sección).
   Borrar prenda/outfit = archivar; una sección solo se borra vacía. Los outfits muestran las prendas
   borradas atenuadas con «Ya no está».
@@ -305,7 +308,7 @@ que un módulo nuevo se sincroniza solo, sin código extra.
   desde `blob:`: así la CSP de la app no se relaja (ver docs/SEGURIDAD.md). El modelo (~40 MB)
   se descarga de `staticimgly.com` la primera vez y Workbox lo cachea (`armario-ia`). En el PC de
   pruebas tarda ~20 s por foto (sin multihilo: no hay cross-origin isolation). Licencia AGPL-3.0.
-- `GarmentSheet` (añadir/editar: Hacer foto / Galería, sección en chips, nombre y nota) se usa
+- `GarmentSheet` (añadir/editar: Hacer foto / Galería, sección en chips, marca, talla y precio) se usa
   mediante `useGarmentEditor` (hoja + confirmación de borrado). `SectionsSheet`: renombrar tocando
   el nombre, subir/bajar, borrar y añadir.
 

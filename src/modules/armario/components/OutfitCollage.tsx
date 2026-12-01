@@ -1,5 +1,6 @@
 import type { Garment } from '../data/types';
 import { GarmentPhoto } from './GarmentPhoto';
+import { garmentLabel } from '../lib/label';
 
 /**
  * Portada de un outfit sobre blanco: 1 prenda ocupa todo, 2 van lado a lado y 3-4 en 2×2
@@ -7,7 +8,7 @@ import { GarmentPhoto } from './GarmentPhoto';
  */
 export function OutfitCollage({ garments }: { garments: Garment[] }) {
   const shown = garments.slice(0, 4);
-  const photo = (g: Garment) => <GarmentPhoto key={g.id} photoId={g.photoId} alt={g.name || 'Prenda'} rounded={false} />;
+  const photo = (g: Garment) => <GarmentPhoto key={g.id} photoId={g.photoId} alt={garmentLabel(g) || 'Prenda'} rounded={false} />;
   return (
     <div className="aspect-square overflow-hidden rounded-2xl bg-white">
       {shown.length <= 1 ? (

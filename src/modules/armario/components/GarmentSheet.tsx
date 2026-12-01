@@ -7,6 +7,8 @@ import { armarioRepo, deletePhoto, savePhoto } from '../data/hooks';
 import type { ClosetSection, Garment } from '../data/types';
 import { squarePhoto, whiteBackgroundPhoto, type PhotoStep } from '../lib/photo';
 import { GarmentPhoto } from './GarmentPhoto';
+import { parseMoneyToCents } from '@/core/lib/format';
+import { garmentLabel } from '../lib/label';
 
 interface Props {
   open: boolean;
@@ -21,11 +23,15 @@ interface Props {
 
 type Mode = 'white' | 'original';
 
-/** Añadir o editar una prenda: foto (fondo blanco automático), sección, nombre y nota. */
+/** "4999" céntimos → "49,99" para el campo de precio. */
+const centsToInput = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2).replace('.', ','));
+
+/** Añadir o editar una prenda: foto (fondo blanco automático), sección, marca, talla y precio. */
 export function GarmentSheet({ open, sections, garment, initialSectionId, onDelete, onClose }: Props) {
   const [sectionId, setSectionId] = useState('');
-  const [name, setName] = useState('');
-  const [note, setNote] = useState('');
+  const [brand, setBrand] = useState('');
+  const [size, setSize] = useState('');
+  const [price, setPrice] = useState('');
   const [original, setOriginal] = useState<Blob | null>(null);
   const [processed, setProcessed] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -42,8 +48,9 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
   useEffect(() => {
     if (!open) return;
     setSectionId(garment?.sectionId ?? initialSectionId ?? sections[0]?.id ?? '');
-    setName(garment?.name ?? '');
-    setNote(garment?.note ?? '');
+    setBrand(garment?.brand ?? '');
+    setSize(garment?.size ?? '');
+    setPrice(centsToInput(garment?.priceCents ?? null));
     setOriginal(null);
     setProcessed(null);
     setMode('white');
@@ -108,7 +115,10 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
   }
 
   const hasPhoto = !!processed || !!garment?.photoId;
-  const valid = !!sectionId && (hasPhoto || name.trim() !== '') && !step && !saving;
+  const priceCents = parseMoneyToCents(price);
+  const priceInvalid = price.trim() !== '' && priceCents === null;
+  const hasText = brand.trim() !== '' || size.trim() !== '' || priceCents !== null;
+  const valid = !!sectionId && (hasPhoto || hasText) && !priceInvalid && !step && !saving;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -118,7 +128,7 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
     try {
       const oldPhoto = garment?.photoId ?? null;
       const photoId = processed ? await savePhoto(processed) : oldPhoto;
-      const input = { sectionId, name, note, photoId };
+      const input = { sectionId, photoId, brand, size, priceCents };
       if (garment) await armarioRepo.updateGarment(garment.id, input);
       else await armarioRepo.addGarment(input);
       if (processed && oldPhoto) await deletePhoto(oldPhoto);
@@ -154,7 +164,7 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
               <img src={previewUrl} alt="Foto de la prenda" className="size-full object-contain" />
             </div>
           ) : garment?.photoId ? (
-            <GarmentPhoto photoId={garment.photoId} alt={garment.name || 'Prenda'} />
+            <GarmentPhoto photoId={garment.photoId} alt={garmentLabel(garment) || 'Prenda'} />
           ) : (
             <div className="grid aspect-square place-items-center rounded-xl border-2 border-dashed border-border p-4 text-center text-sm text-muted">
               Haz una foto de la prenda: le pondré el fondo blanco automáticamente.
@@ -219,19 +229,44 @@ export function GarmentSheet({ open, sections, garment, initialSectionId, onDele
         </div>
 
         <Field
-          label="Nombre (opcional)"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="p. ej. Tejano azul oscuro"
+          label="Marca (opcional)"
+          value={brand}
+          onChange={(e) => setBrand(e.target.value)}
+          placeholder="p. ej. Levi's"
           maxLength={60}
+          autoCapitalize="words"
         />
-        <Field
-          label="Nota (opcional)"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Marca, talla…"
-          maxLength={500}
-        />
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="Talla (opcional)"
+            value={size}
+            onChange={(e) => setSize(e.target.value)}
+            placeholder="M, 42…"
+            maxLength={20}
+            autoCapitalize="characters"
+          />
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium tracking-wide text-muted uppercase">Precio (opcional)</span>
+            <span
+              className={`flex h-12 items-center rounded-xl border bg-bg px-3 focus-within:border-accent ${
+                priceInvalid ? 'border-danger' : 'border-border'
+              }`}
+            >
+              <input
+                inputMode="decimal"
+                enterKeyHint="done"
+                aria-label="Precio, en euros"
+                aria-invalid={priceInvalid}
+                placeholder="0,00"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-text tabular-nums outline-none placeholder:text-muted/60"
+              />
+              <span className="text-muted">€</span>
+            </span>
+          </label>
+        </div>
+        {priceInvalid && <p className="-mt-2 text-xs text-danger">Escribe el precio como 49,99</p>}
 
         {error && <p className="text-sm text-danger">{error}</p>}
 

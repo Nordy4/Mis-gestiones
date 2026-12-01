@@ -11,6 +11,7 @@ import { GarmentPhoto } from '../components/GarmentPhoto';
 import { SectionsSheet } from '../components/SectionsSheet';
 import { useGarmentEditor } from '../components/useGarmentEditor';
 import { armarioPaths } from '../paths';
+import { garmentLabel } from '../lib/label';
 
 /** Agrupa las prendas activas por sección. */
 function groupBySection(garments: Garment[]) {
@@ -89,8 +90,10 @@ export function ClosetScreen() {
                         onClick={() => editor.openEdit(g)}
                         className="block w-full text-left active:opacity-70"
                       >
-                        <GarmentPhoto photoId={g.photoId} alt={g.name || s.name} />
-                        {g.name && <span className="mt-1 block truncate text-xs text-muted">{g.name}</span>}
+                        <GarmentPhoto photoId={g.photoId} alt={garmentLabel(g) || s.name} />
+                        {garmentLabel(g) && (
+                          <span className="mt-1 block truncate text-xs text-muted">{garmentLabel(g)}</span>
+                        )}
                       </button>
                     </li>
                   ))}

@@ -3,6 +3,7 @@ import { ConfirmSheet } from '@/core/components/Sheet';
 import { armarioRepo } from '../data/hooks';
 import type { ClosetSection, Garment } from '../data/types';
 import { GarmentSheet } from './GarmentSheet';
+import { garmentDetails } from '../lib/label';
 
 type State = { kind: 'add'; sectionId: string | null } | { kind: 'edit'; garment: Garment } | null;
 
@@ -30,7 +31,9 @@ export function useGarmentEditor(sections: ClosetSection[]) {
         title="¿Borrar esta prenda?"
         message={
           <>
-            {deleting?.name && <p className="mb-1 font-medium text-text">{deleting.name}</p>}
+            {deleting && garmentDetails(deleting) && (
+              <p className="mb-1 font-medium text-text">{garmentDetails(deleting)}</p>
+            )}
             Los outfits que la usan la seguirán mostrando como «ya no está».
           </>
         }

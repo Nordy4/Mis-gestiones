@@ -8,14 +8,20 @@ export interface ClosetSection {
   updatedAt: string;
 }
 
-/** Prenda. La foto (fondo blanco, cuadrada) es un archivo de core/sync/files: aquí solo su id. */
+/**
+ * Prenda. La foto (fondo blanco, cuadrada) es un archivo de core/sync/files: aquí solo su id.
+ * Marca, talla y precio son opcionales ('' / null). Las prendas antiguas pueden llevar además
+ * `name` y `note` (sustituidos por estos campos): se conservan en el registro pero no se usan.
+ */
 export interface Garment {
   id: string;
   sectionId: string;
-  /** Opcional: "Tejano azul oscuro". Si está vacío se muestra solo la foto. */
-  name: string;
   photoId: string | null;
-  note: string;
+  brand: string;
+  /** Texto libre: "M", "42", "32/34"… */
+  size: string;
+  /** Céntimos enteros (como el resto de importes de la app). */
+  priceCents: number | null;
   /** Borrar = archivar: los outfits que la usaban la siguen mostrando como "ya no está". */
   archivedAt: string | null;
   createdAt: string;
@@ -35,9 +41,10 @@ export interface Outfit {
 
 export interface GarmentInput {
   sectionId: string;
-  name: string;
   photoId: string | null;
-  note: string;
+  brand: string;
+  size: string;
+  priceCents: number | null;
 }
 
 export interface OutfitInput {

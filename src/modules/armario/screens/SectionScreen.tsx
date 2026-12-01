@@ -8,6 +8,8 @@ import { useGarments, useSections } from '../data/hooks';
 import { GarmentPhoto } from '../components/GarmentPhoto';
 import { useGarmentEditor } from '../components/useGarmentEditor';
 import { armarioPaths } from '../paths';
+import { garmentLabel } from '../lib/label';
+import { formatMoney } from '@/core/lib/format';
 
 /** Todas las prendas de una sección en cuadrícula. */
 export function SectionScreen() {
@@ -41,8 +43,11 @@ export function SectionScreen() {
           {list.map((g) => (
             <li key={g.id}>
               <button type="button" onClick={() => editor.openEdit(g)} className="block w-full text-left active:opacity-70">
-                <GarmentPhoto photoId={g.photoId} alt={g.name || section.name} />
-                {g.name && <span className="mt-1 block truncate text-xs text-muted">{g.name}</span>}
+                <GarmentPhoto photoId={g.photoId} alt={garmentLabel(g) || section.name} />
+                {garmentLabel(g) && <span className="mt-1 block truncate text-xs text-muted">{garmentLabel(g)}</span>}
+                {g.priceCents !== null && (
+                  <span className="block text-xs font-medium text-text tabular-nums">{formatMoney(g.priceCents)}</span>
+                )}
               </button>
             </li>
           ))}

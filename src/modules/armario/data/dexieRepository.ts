@@ -23,15 +23,29 @@ export const DEFAULT_SECTIONS = [
 
 const cleanName = (name: string, max = 60) => name.trim().replace(/\s+/g, ' ').slice(0, max);
 
+/** Precio válido en céntimos (entero ≥ 0, tope 1 M €) o null. */
+export function cleanPrice(cents: unknown): number | null {
+  return typeof cents === 'number' && Number.isFinite(cents) && cents >= 0 ? Math.min(Math.round(cents), 100_000_000) : null;
+}
+
 function cleanGarment(input: GarmentInput): GarmentInput {
   if (!input.sectionId) throw new Error('Elige una sección');
   return {
     sectionId: input.sectionId,
-    name: cleanName(input.name),
     photoId: input.photoId,
-    note: input.note.trim().slice(0, 500),
+    brand: cleanName(input.brand),
+    size: cleanName(input.size, 20),
+    priceCents: cleanPrice(input.priceCents),
   };
 }
+
+/** Prendas guardadas antes de marca/talla/precio: completa los campos que faltan. */
+const withDefaults = (g: Garment): Garment => ({
+  ...g,
+  brand: g.brand ?? '',
+  size: g.size ?? '',
+  priceCents: g.priceCents ?? null,
+});
 
 function cleanOutfit(input: OutfitInput): OutfitInput {
   const name = cleanName(input.name);
@@ -101,11 +115,11 @@ export const dexieArmarioRepository: ArmarioRepository = {
     const list = await garments()
       .filter((g) => !g.archivedAt)
       .toArray();
-    return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return list.map(withDefaults).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
   async garmentsById() {
-    return new Map((await garments().toArray()).map((g) => [g.id, g]));
+    return new Map((await garments().toArray()).map((g) => [g.id, withDefaults(g)]));
   },
 
   async addGarment(input) {
