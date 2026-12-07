@@ -136,6 +136,7 @@ export function DebtorScreen() {
         open={adding !== undefined}
         type={adding ?? 'debt'}
         personName={debtor.name}
+        pendingCents={balance}
         onSubmit={(input) => deudasRepo.addMovement(debtor.id, input).then(() => undefined)}
         onClose={() => setAdding(undefined)}
       />

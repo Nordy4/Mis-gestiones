@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { Sheet } from '@/core/components/Sheet';
 import { Field } from '@/core/components/Field';
 import { Button } from '@/core/components/Button';
-import { formatKg, parseMoneyToCents, todayKey } from '@/core/lib/format';
+import { parseMoneyToCents, todayKey } from '@/core/lib/format';
 import type { Movement, MovementInput } from '../data/types';
 import { MoneyField } from '@/core/components/MoneyField';
 
@@ -14,27 +14,44 @@ interface Props {
   /** Si se pasa, edita ese movimiento. */
   movement?: Movement | null;
   personName: string;
+  /** Saldo pendiente (céntimos): al crear un pago, la cantidad sale ya puesta con él. */
+  pendingCents?: number;
   onSubmit: (input: MovementInput) => void | Promise<void>;
   onDelete?: () => void;
   onClose: () => void;
 }
 
-const centsToText = (c: number) => formatKg(c / 100);
+/** Céntimos → texto del campo: "20" o "25,50" (siempre dos decimales si hay céntimos). */
+const centsToText = (c: number) => (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2).replace('.', ','));
 
 /** Añadir o editar una deuda ("me debe más") o un pago ("me devuelve"). */
-export function MovementSheet({ open, type, movement, personName, onSubmit, onDelete, onClose }: Props) {
+export function MovementSheet({ open, type, movement, personName, pendingCents = 0, onSubmit, onDelete, onClose }: Props) {
   const [kind, setKind] = useState<Movement['type']>(type);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(todayKey());
 
+  // Pago nuevo: por defecto, todo lo que me debe (si me debe algo).
+  const pendingText = pendingCents > 0 ? centsToText(pendingCents) : '';
+
   useEffect(() => {
     if (!open) return;
-    setKind(movement?.type ?? type);
-    setAmount(movement ? centsToText(movement.amountCents) : '');
+    const k = movement?.type ?? type;
+    setKind(k);
+    setAmount(movement ? centsToText(movement.amountCents) : k === 'payment' ? pendingText : '');
     setNote(movement?.note ?? '');
     setDate(movement?.date ?? todayKey());
+    // pendingText fuera a propósito: si cambia el saldo con la hoja abierta, no pisar lo escrito.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, movement, type]);
+
+  const selectKind = (t: Movement['type']) => {
+    setKind(t);
+    if (movement) return;
+    // Al cambiar de pestaña en un movimiento nuevo: poner o quitar el saldo si no se ha tocado.
+    if (t === 'payment' && amount === '') setAmount(pendingText);
+    if (t === 'debt' && amount === pendingText) setAmount('');
+  };
 
   const cents = parseMoneyToCents(amount);
   const valid = cents !== null && cents > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -42,7 +59,7 @@ export function MovementSheet({ open, type, movement, personName, onSubmit, onDe
   const tab = (t: Movement['type'], label: string) => (
     <button
       type="button"
-      onClick={() => setKind(t)}
+      onClick={() => selectKind(t)}
       className={`h-10 flex-1 rounded-lg text-sm font-semibold ${kind === t ? 'bg-surface text-text' : 'text-muted'}`}
     >
       {label}
