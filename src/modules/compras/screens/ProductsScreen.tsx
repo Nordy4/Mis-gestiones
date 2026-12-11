@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Check, CheckCheck, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { Screen } from '@/core/components/Screen';
@@ -96,12 +96,16 @@ export function ProductsScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkError, setBulkError] = useState(false);
+  // Identifica la selección en curso: una eliminación lenta no debe cerrar una selección nueva.
+  const selectionId = useRef(0);
 
   const startPurchase = () => {
+    selectionId.current++;
     setSelected(new Set((products ?? []).map((p) => p.id)));
     setSelecting(true);
   };
   const stopPurchase = () => {
+    selectionId.current++;
     setBulkError(false);
     setSelecting(false);
     setSelected(new Set());
@@ -120,6 +124,8 @@ export function ProductsScreen() {
     if (selecting && products && products.length === 0) {
       setSelecting(false);
       setSelected(new Set());
+      setConfirmBulk(false);
+      selectionId.current++;
     }
   }, [selecting, products]);
 
@@ -226,11 +232,13 @@ export function ProductsScreen() {
         confirmLabel="Eliminar"
         danger
         onConfirm={async () => {
+          const id = selectionId.current;
           try {
             setBulkError(false);
             await comprasRepo.deleteProducts(selectedIds);
-            stopPurchase();
+            if (selectionId.current === id) stopPurchase();
           } catch (e) {
+            if (selectionId.current !== id) return;
             // Sigue en modo selección para poder reintentar.
             console.error('No se pudieron eliminar los productos', e);
             setBulkError(true);
