@@ -38,6 +38,10 @@ export const dexieComprasRepository: ComprasRepository = {
     await products().delete(id);
   },
 
+  async deleteProducts(ids) {
+    await products().bulkDelete(ids);
+  },
+
   async exportAll() {
     return { products: await products().toArray() };
   },

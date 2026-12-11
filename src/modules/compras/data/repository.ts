@@ -10,6 +10,8 @@ export interface ComprasRepository {
   addProduct(input: ProductInput): Promise<Product>;
   updateProduct(id: string, input: ProductInput): Promise<void>;
   deleteProduct(id: string): Promise<void>;
+  /** Borra varios productos de una vez (compra realizada). */
+  deleteProducts(ids: string[]): Promise<void>;
 
   exportAll(): Promise<ComprasExport>;
   importAll(data: ComprasExport): Promise<void>;
