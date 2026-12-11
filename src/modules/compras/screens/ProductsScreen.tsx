@@ -95,12 +95,14 @@ export function ProductsScreen() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkError, setBulkError] = useState(false);
 
   const startPurchase = () => {
     setSelected(new Set((products ?? []).map((p) => p.id)));
     setSelecting(true);
   };
   const stopPurchase = () => {
+    setBulkError(false);
     setSelecting(false);
     setSelected(new Set());
   };
@@ -169,6 +171,11 @@ export function ProductsScreen() {
           <CheckCheck className="size-5" /> Compra realizada
         </button>
       )}
+      {selecting && bulkError && (
+        <p role="alert" className="mb-2 rounded-xl bg-danger/15 px-3 py-2 text-sm text-danger">
+          No se pudieron eliminar los productos. Inténtalo de nuevo.
+        </p>
+      )}
       {selecting && (
         <p className="mb-1 flex items-center gap-2 text-sm text-muted">
           Desmarca lo que no hayas comprado; se eliminará lo marcado.
@@ -220,11 +227,13 @@ export function ProductsScreen() {
         danger
         onConfirm={async () => {
           try {
+            setBulkError(false);
             await comprasRepo.deleteProducts(selectedIds);
             stopPurchase();
           } catch (e) {
             // Sigue en modo selección para poder reintentar.
             console.error('No se pudieron eliminar los productos', e);
+            setBulkError(true);
           }
         }}
         onClose={() => setConfirmBulk(false)}
