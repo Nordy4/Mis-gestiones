@@ -113,6 +113,14 @@ export function ProductsScreen() {
   // Solo cuentan los que siguen existiendo (otro dispositivo puede haber borrado alguno).
   const selectedIds = (products ?? []).filter((p) => selected.has(p.id)).map((p) => p.id);
 
+  // Si la lista se vacía (p. ej. otro dispositivo borra todo), se sale del modo selección.
+  useEffect(() => {
+    if (selecting && products && products.length === 0) {
+      setSelecting(false);
+      setSelected(new Set());
+    }
+  }, [selecting, products]);
+
   // Enlace compartido (Android → Compartir → Mi Vida): ?url=&title=&text=
   useEffect(() => {
     const shared = params.get('url') || params.get('text') || params.get('title');
@@ -211,8 +219,13 @@ export function ProductsScreen() {
         confirmLabel="Eliminar"
         danger
         onConfirm={async () => {
-          await comprasRepo.deleteProducts(selectedIds);
-          stopPurchase();
+          try {
+            await comprasRepo.deleteProducts(selectedIds);
+            stopPurchase();
+          } catch (e) {
+            // Sigue en modo selección para poder reintentar.
+            console.error('No se pudieron eliminar los productos', e);
+          }
         }}
         onClose={() => setConfirmBulk(false)}
       />
