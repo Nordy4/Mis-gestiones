@@ -2,6 +2,10 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 
+/** Controles dentro de la tarjeta: posicionados para quedar por encima del enlace que la cubre. */
+const INTERACTIVE_ON_TOP =
+  '[&_:is(a,button,input,select,textarea,label,summary):not([data-card-link])]:relative';
+
 /**
  * Tarjeta de un módulo en el Panel: icono, título y "Abrir ›" + el contenido del módulo.
  * En el móvil van dos por fila (compactas); en escritorio, en rejilla más amplia.
@@ -23,8 +27,15 @@ export function WidgetCard({
 }) {
   return (
     <section
-      className={`card flex min-w-0 flex-col gap-3 rounded-[18px] p-3.5 lg:gap-4 lg:rounded-[20px] lg:p-5 ${wide ? 'lg:col-span-2' : ''}`}
+      className={`card relative flex min-w-0 flex-col gap-3 rounded-[18px] p-3.5 transition-colors lg:gap-4 lg:rounded-[20px] lg:p-5 ${wide ? 'lg:col-span-2' : ''} has-[>a[data-card-link]:hover]:border-[#33333f] has-[>a[data-card-link]:active]:bg-surface-2 ${INTERACTIVE_ON_TOP}`}
     >
+      {/*
+        Enlace que cubre toda la tarjeta: tocar en cualquier sitio abre el módulo. Va posicionado y
+        sin z-index, así que queda por encima del contenido normal; los controles propios del widget
+        (botones, enlaces, campos) se suben encima con `INTERACTIVE_ON_TOP` y siguen funcionando.
+        Para lectores de pantalla y teclado ya está el enlace "Abrir" de la cabecera.
+      */}
+      <Link to={to} data-card-link tabIndex={-1} aria-hidden="true" className="absolute inset-0 rounded-[inherit]" />
       <div className="-my-1.5 -mr-2 flex items-center gap-1.5 lg:gap-3">
         <span className="grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-accent/15 text-accent lg:size-9 lg:rounded-[10px]">
           <Icon className="size-[18px] lg:size-5" />
