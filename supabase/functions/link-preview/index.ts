@@ -1,5 +1,7 @@
 // Mi Vida · Edge Function "link-preview" (Supabase).
-// Recibe { url } y devuelve { title, image, site } leyendo las etiquetas Open Graph de la página.
+// Recibe { url } y devuelve { title, image, site } leyendo el JSON-LD de producto (schema.org) y
+// las etiquetas Open Graph de la página. `blocked: true` = la tienda no deja leerla (403/429 o
+// página anti-bots); muchas tiendas grandes (Zara, H&M, El Corte Inglés…) lo hacen.
 // Solo la pueden llamar usuarios con sesión (verificación JWT activada, la opción por defecto).
 //
 // Despliegue sin instalar nada: Supabase → Edge Functions → Deploy a new function → Via Editor,
@@ -85,6 +87,68 @@ function meta(html: string, key: string): string | null {
   return null;
 }
 
+/** Primera URL http(s) válida de un valor de imagen JSON-LD (texto, lista u objeto ImageObject). */
+function ldImage(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const found = ldImage(v);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object') {
+    const o = value as Record<string, unknown>;
+    return ldImage(o.contentUrl ?? o.url);
+  }
+  return null;
+}
+
+/**
+ * Nombre e imagen del primer `Product` de los bloques JSON-LD (schema.org). Muchas tiendas lo
+ * ponen aunque sus etiquetas Open Graph sean genéricas (o no existan).
+ */
+function ldProduct(html: string): { name: string | null; image: string | null } {
+  const blocks = html.match(/<script\b[^>]*application\/ld\+json[^>]*>[\s\S]{0,200000}?<\/script>/gi) ?? [];
+  for (const block of blocks.slice(0, 20)) {
+    const raw = block.replace(/^<script\b[^>]*>/i, '').replace(/<\/script>$/i, '');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    // Recorre arrays y @graph buscando @type "Product" (o ["Product", …]).
+    const queue: unknown[] = [parsed];
+    for (let i = 0; i < queue.length && i < 200; i++) {
+      const node = queue[i];
+      if (Array.isArray(node)) {
+        queue.push(...node);
+        continue;
+      }
+      if (!node || typeof node !== 'object') continue;
+      const o = node as Record<string, unknown>;
+      const type = o['@type'];
+      const isProduct = type === 'Product' || (Array.isArray(type) && type.includes('Product'));
+      if (isProduct) {
+        const name = typeof o.name === 'string' ? decodeEntities(o.name) : null;
+        return { name: name || null, image: ldImage(o.image) };
+      }
+      if (o['@graph']) queue.push(o['@graph']);
+    }
+  }
+  return { name: null, image: null };
+}
+
+/** ¿Es una página de comprobación anti-bots (Akamai, Cloudflare…) en vez del producto? */
+function isBotWall(html: string, title: string | null): boolean {
+  if (/bm-verify=|cf-chl-|challenge-platform/i.test(html.slice(0, 20000))) return true;
+  // Páginas pequeñas con captcha (una ficha de producto real pesa mucho más; así no confundimos
+  // una tienda que solo carga reCAPTCHA en su formulario de acceso).
+  if (html.length < 30000 && /captcha|\/interstitial\//i.test(html)) return true;
+  return !!title && /^(access denied|just a moment|attention required|robot check|are you a robot)/i.test(title);
+}
+
 /** Descarga siguiendo redirecciones a mano para validar cada salto. */
 async function safeFetch(start: URL): Promise<{ res: Response; url: URL }> {
   let url = start;
@@ -148,36 +212,47 @@ Deno.serve(async (req) => {
   try {
     const { res, url: finalUrl } = await safeFetch(target);
     const type = res.headers.get('Content-Type') ?? '';
+    const host = finalUrl.hostname.replace(/^www\d?\./, '');
+    // La tienda no deja leer la página (403, 429…): no rellenar con el título de la página de error.
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return json(req, { title: null, image: null, site: host, url: finalUrl.href, blocked: true });
+    }
     if (!/text\/html|application\/xhtml/i.test(type)) {
       await res.body?.cancel().catch(() => {});
-      return json(req, { title: null, image: null, site: finalUrl.hostname.replace(/^www\./, ''), url: finalUrl.href });
+      return json(req, { title: null, image: null, site: host, url: finalUrl.href });
     }
 
-    // Lee como mucho MAX_BYTES (las etiquetas Open Graph están en el <head>).
+    // Lee como mucho MAX_BYTES. Si el <head> ya trae og:image paramos ahí; si no, seguimos leyendo
+    // porque el JSON-LD del producto suele estar en el <body>.
     const reader = res.body?.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
     const decoder = new TextDecoder();
-    while (reader && size < MAX_BYTES) {
+    let html = '';
+    let headChecked = false;
+    while (reader && html.length < MAX_BYTES) {
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(value);
-      size += value.length;
-      if (decoder.decode(value).includes('</head>')) break;
+      html += decoder.decode(value, { stream: true });
+      if (!headChecked) {
+        const end = html.search(/<\/head>/i);
+        if (end >= 0) {
+          headChecked = true;
+          if (/og:image/i.test(html.slice(0, end))) break;
+        }
+      }
     }
     await reader?.cancel().catch(() => {});
-    const all = new Uint8Array(size);
-    let offset = 0;
-    for (const c of chunks) {
-      all.set(c.subarray(0, Math.min(c.length, size - offset)), offset);
-      offset += c.length;
-    }
-    const html = decoder.decode(all);
+    html = html.slice(0, MAX_BYTES);
 
     const titleTag = html.match(/<title[^>]*>([^<]{0,1000})<\/title>/i)?.[1];
-    const rawTitle =
-      meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? (titleTag ? decodeEntities(titleTag) : null);
-    let image = meta(html, 'og:image:secure_url') ?? meta(html, 'og:image') ?? meta(html, 'twitter:image');
+    const pageTitle = titleTag ? decodeEntities(titleTag) : null;
+    if (isBotWall(html, pageTitle)) {
+      return json(req, { title: null, image: null, site: host, url: finalUrl.href, blocked: true });
+    }
+    const product = ldProduct(html);
+    const rawTitle = product.name ?? meta(html, 'og:title') ?? meta(html, 'twitter:title') ?? pageTitle;
+    let image =
+      meta(html, 'og:image:secure_url') ?? meta(html, 'og:image') ?? product.image ?? meta(html, 'twitter:image');
     if (image) {
       try {
         const u = new URL(image, finalUrl);

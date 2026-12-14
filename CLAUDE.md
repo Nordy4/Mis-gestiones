@@ -249,6 +249,11 @@ que un módulo nuevo se sincroniza solo, sin código extra.
   (Open Graph; se despliega desde el panel de Supabase → Edge Functions → Via Editor; verifica JWT,
   así que solo con sesión). Cliente en `core/lib/links.ts` (`fetchLinkPreview`, devuelve null si
   no hay sesión/conexión o la tienda bloquea). Las fotos se enlazan desde la tienda (no se guardan).
+  Lee primero el JSON-LD `Product` y luego Open Graph. **Muchas tiendas grandes (Zara, H&M, El Corte
+  Inglés, Decathlon, PcComponentes) bloquean la lectura desde servidores** (403/429 o reto anti-bots
+  Akamai; servicios como Microlink tampoco pasan): la función responde `blocked: true` y `ProductSheet`
+  pone un nombre sacado del enlace (`titleFromUrl`, "…/bolso-solapa-p123.html" → "Bolso solapa") y un
+  aviso con el motivo (sin sesión, sin conexión, tienda bloqueada). No intentar saltarse esos bloqueos.
 
 ### Módulo Gastos fijos
 

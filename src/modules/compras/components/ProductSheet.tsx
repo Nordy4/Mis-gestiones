@@ -3,8 +3,23 @@ import { ExternalLink, Loader2, ShoppingBag, Trash2 } from 'lucide-react';
 import { Sheet } from '@/core/components/Sheet';
 import { Field } from '@/core/components/Field';
 import { Button } from '@/core/components/Button';
-import { fetchLinkPreview, isHttpUrl, safeHttpUrl, siteOf } from '@/core/lib/links';
+import {
+  fetchLinkPreview,
+  isHttpUrl,
+  safeHttpUrl,
+  siteOf,
+  titleFromUrl,
+  type LinkPreviewFailure,
+} from '@/core/lib/links';
 import type { Product, ProductInput } from '../data/types';
+
+/** Aviso cuando no se pudieron leer los datos del producto. */
+const NOTICES: Record<LinkPreviewFailure, (site: string) => string> = {
+  auth: () => 'Inicia sesión en Ajustes para rellenar los datos automáticamente.',
+  offline: () => 'Sin conexión: no se pudieron buscar los datos del producto.',
+  blocked: (site) => `${site || 'La tienda'} no deja leer sus datos: revisa el nombre.`,
+  error: () => 'No se pudieron leer los datos del producto.',
+};
 
 interface Props {
   open: boolean;
@@ -24,6 +39,7 @@ export function ProductSheet({ open, product, initial, onSubmit, onDelete, onClo
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [site, setSite] = useState('');
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   // Si escribes el nombre a mano, la vista previa ya no lo pisa.
   const titleTouched = useRef(false);
   const lastFetched = useRef('');
@@ -36,6 +52,8 @@ export function ProductSheet({ open, product, initial, onSubmit, onDelete, onClo
     setTitle(product?.title ?? initial?.title ?? '');
     setImageUrl(product?.imageUrl ?? null);
     setSite(product?.site ?? '');
+    setNotice(null);
+    setLoading(false);
     if (!product && initial?.title) titleTouched.current = false;
   }, [open, product, initial]);
 
@@ -48,12 +66,23 @@ export function ProductSheet({ open, product, initial, onSubmit, onDelete, onClo
       lastFetched.current = target;
       setSite(siteOf(target));
       setLoading(true);
-      const preview = await fetchLinkPreview(target);
+      setNotice(null);
+      const result = await fetchLinkPreview(target);
+      if (lastFetched.current !== target) return; // el enlace cambió mientras se buscaba
       setLoading(false);
-      if (!preview) return;
-      if (preview.title && !titleTouched.current) setTitle(preview.title);
-      if (safeHttpUrl(preview.image)) setImageUrl(safeHttpUrl(preview.image));
-      if (preview.site) setSite(preview.site);
+      if (result.ok) {
+        const { preview } = result;
+        if (preview.title && !titleTouched.current) setTitle(preview.title);
+        if (safeHttpUrl(preview.image)) setImageUrl(safeHttpUrl(preview.image));
+        if (preview.site) setSite(preview.site);
+        return;
+      }
+      // Sin datos de la tienda: al menos un nombre sacado del propio enlace (si no había ninguno).
+      if (!titleTouched.current) {
+        const guess = titleFromUrl(target);
+        if (guess) setTitle((current) => current.trim() || guess);
+      }
+      setNotice(NOTICES[result.reason](siteOf(target)));
     }, 500);
     return () => clearTimeout(timer);
   }, [url, open]);
@@ -87,9 +116,12 @@ export function ProductSheet({ open, product, initial, onSubmit, onDelete, onClo
               <ShoppingBag className="size-7 text-muted" />
             )}
           </div>
-          <p className="min-w-0 text-sm text-muted">
-            {loading ? 'Buscando datos del producto…' : site || 'Pega el enlace del producto'}
-          </p>
+          <div className="min-w-0 text-sm">
+            <p className="text-muted">
+              {loading ? 'Buscando datos del producto…' : site || 'Pega el enlace del producto'}
+            </p>
+            {notice && !loading && <p className="mt-1 text-amber-300">{notice}</p>}
+          </div>
         </div>
 
         <Field
