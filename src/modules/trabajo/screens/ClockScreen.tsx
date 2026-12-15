@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { LogIn, LogOut, Plus } from 'lucide-react';
 import { Screen } from '@/core/components/Screen';
 import { Button } from '@/core/components/Button';
@@ -12,6 +13,7 @@ import { TrabajoTabs } from '../components/TrabajoTabs';
 import { formatHM, mondayOf, timeOf, totalMinutes } from '../lib/time';
 import { scheduleFor } from '../lib/schedule';
 import { balanceMinutes, formatBalance } from '../lib/balance';
+import { reconcileClockNotification, showInsideNotification } from '../lib/clockNotification';
 
 function Tile({
   label,
@@ -33,6 +35,54 @@ function Tile({
   );
 }
 
+type Message = { kind: 'ok' | 'error'; text: string } | null;
+
+async function clockInNow(setMessage: (m: Message) => void) {
+  try {
+    const s = await trabajoRepo.clockIn();
+    setMessage({ kind: 'ok', text: `Entrada fichada a las ${timeOf(s.startAt)}.` });
+    void showInsideNotification(s);
+  } catch (e) {
+    setMessage({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+async function clockOutNow(setMessage: (m: Message) => void) {
+  const open = await trabajoRepo.getOpenShift();
+  if (!open) {
+    setMessage({ kind: 'ok', text: 'Ya estabas fuera: no había ninguna entrada sin salida.' });
+    return;
+  }
+  await trabajoRepo.clockOut(open.id);
+  setMessage({ kind: 'ok', text: `Salida fichada a las ${timeOf(new Date().toISOString())}. Puedes corregirla tocando el registro.` });
+  void reconcileClockNotification(null);
+}
+
+/**
+ * `?fichar=entrada|salida`: viene del botón de la notificación (public/push-sw.js). Ficha una vez
+ * y quita el parámetro. Si ya estabas en ese estado (p. ej. notificación vieja), solo lo avisa.
+ */
+function useClockFromNotification(setMessage: (m: Message) => void) {
+  const [params, setParams] = useSearchParams();
+  const action = params.get('fichar');
+  const handled = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (action !== 'entrada' && action !== 'salida') return;
+    if (handled.current === action) return;
+    handled.current = action;
+    setParams({}, { replace: true });
+    void (async () => {
+      const open = await trabajoRepo.getOpenShift();
+      if (action === 'entrada') {
+        if (open) setMessage({ kind: 'ok', text: `Ya habías fichado la entrada a las ${timeOf(open.startAt)}.` });
+        else await clockInNow(setMessage);
+      } else await clockOutNow(setMessage);
+      handled.current = null;
+    })();
+  }, [action, setParams, setMessage]);
+}
+
 /** Fichar entrada / salida y ver las horas de hoy y de la semana. */
 export function ClockScreen() {
   const today = todayKey();
@@ -45,27 +95,16 @@ export function ClockScreen() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Shift | null>(null);
   const [deleting, setDeleting] = useState<Shift | null>(null);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<Message>(null);
+  useClockFromNotification(setMessage);
 
   if (open === undefined || !todayShifts || !allShifts) return null;
 
   const balance = balanceMinutes(allShifts, today);
   const weekBalance = balanceMinutes(allShifts, today, monday);
 
-  const clockIn = async () => {
-    try {
-      const s = await trabajoRepo.clockIn();
-      setMessage({ kind: 'ok', text: `Entrada fichada a las ${timeOf(s.startAt)}.` });
-    } catch (e) {
-      setMessage({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
-    }
-  };
-
-  const clockOut = async () => {
-    if (!open) return;
-    await trabajoRepo.clockOut(open.id);
-    setMessage({ kind: 'ok', text: `Salida fichada a las ${timeOf(new Date().toISOString())}. Puedes corregirla tocando el registro.` });
-  };
+  const clockIn = () => clockInNow(setMessage);
+  const clockOut = () => clockOutNow(setMessage);
 
   return (
     <Screen

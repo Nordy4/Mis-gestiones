@@ -9,6 +9,7 @@ import { initDatabase } from '@/core/db/setup';
 import { startSync } from '@/core/sync/engine';
 import { startModuleTasks } from '@/core/lib/moduleTasks';
 import { consumeShareTarget } from '@/core/lib/shareTarget';
+import { listenNotificationNavigation, refreshPushSubscription } from '@/core/lib/notifications';
 
 // Service worker: cachea la app para que funcione offline y se actualiza solo.
 registerSW({ immediate: true });
@@ -32,6 +33,8 @@ if (framed) {
     consumeShareTarget();
     startModuleTasks();
     startSync();
+    listenNotificationNavigation();
+    void refreshPushSubscription();
     root.render(
       <StrictMode>
         <App />

@@ -110,6 +110,85 @@ $$;
 revoke all on function public.gastos_feed_items(text) from public, anon, authenticated;
 grant execute on function public.gastos_feed_items(text) to service_role;
 
+-- Notificaciones push (core/lib/notifications.ts). Una fila por dispositivo suscrito, con los
+-- temas activados (p. ej. 'trabajo') y su zona horaria. La Edge Function `push-reminders` las lee
+-- con service_role y borra las que el navegador da por caducadas (404/410).
+create table if not exists public.push_subscriptions (
+  endpoint   text        primary key,
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  p256dh     text        not null,
+  auth       text        not null,
+  topics     text[]      not null default '{}',
+  time_zone  text        not null default 'Europe/Madrid',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists push_subscriptions_user on public.push_subscriptions (user_id);
+
+alter table public.push_subscriptions drop constraint if exists push_subscriptions_shape;
+alter table public.push_subscriptions add constraint push_subscriptions_shape check (
+  endpoint ~ '^https://' and length(endpoint) <= 1000
+  and p256dh ~ '^[A-Za-z0-9_-]{40,200}$'
+  and auth ~ '^[A-Za-z0-9_-]{10,100}$'
+  and cardinality(topics) <= 20
+  and time_zone ~ '^[A-Za-z0-9_+/-]{1,64}$'
+);
+
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "push_subscriptions: solo el dueño" on public.push_subscriptions;
+create policy "push_subscriptions: solo el dueño" on public.push_subscriptions
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+revoke all on public.push_subscriptions from anon;
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
+
+-- Recordatorios programados: pg_cron llama cada 15 min a la Edge Function push-reminders
+-- (que decide qué toca según la hora local de cada dispositivo). Se autentica con un token
+-- aleatorio guardado en Vault; la función lo comprueba con push_cron_token_ok (solo service_role).
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+do $$
+begin
+  if not exists (select 1 from vault.secrets where name = 'push_cron_token') then
+    perform vault.create_secret(
+      replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+      'push_cron_token',
+      'Token con el que pg_cron llama a la Edge Function push-reminders');
+  end if;
+end $$;
+
+create or replace function public.push_cron_token_ok(p_token text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from vault.decrypted_secrets
+    where name = 'push_cron_token' and decrypted_secret = p_token
+  );
+$$;
+
+revoke all on function public.push_cron_token_ok(text) from public, anon, authenticated;
+grant execute on function public.push_cron_token_ok(text) to service_role;
+
+select cron.schedule(
+  'push-reminders',
+  '*/15 * * * *',
+  $cron$
+  select net.http_post(
+    url := 'https://qakodusxnrwkersrvgxt.supabase.co/functions/v1/push-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'push_cron_token')
+    ),
+    body := '{"mode":"cron"}'::jsonb,
+    timeout_milliseconds := 20000
+  );
+  $cron$
+);
+
 -- Archivos de la app (fotos del Armario). Bucket privado `files`: cada usuario solo lee y
 -- escribe en su carpeta `<user_id>/…` (core/sync/files.ts). Solo imágenes de hasta 2 MB.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

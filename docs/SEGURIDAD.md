@@ -66,6 +66,12 @@ Revisión posterior (al añadir `route-ai`):
   errores genéricos.
 - `calendar-feed`: escape seguro del .ics, UID saneado, importes acotados, solo GET, cabeceras
   `nosniff` y `no-referrer`, máximo 500 eventos.
+- `push-reminders` (notificaciones): sin JWT en la puerta porque la llama pg_cron; acepta solo el
+  token aleatorio de Vault `push_cron_token` (comprobado con `push_cron_token_ok`, solo
+  `service_role`) o una sesión real (`auth.getUser`, rol `authenticated`) para la prueba, que solo
+  envía a los dispositivos de ese usuario. `push_subscriptions` con RLS por usuario y restricciones
+  de formato. La clave privada VAPID solo está en los secretos de Supabase. El service worker solo
+  abre rutas internas `#/…`.
 
 ## Pruebas realizadas
 

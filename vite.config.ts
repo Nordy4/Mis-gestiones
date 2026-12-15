@@ -93,6 +93,8 @@ export default defineConfig({
         // Versión WebGPU del motor ONNX: el Armario usa la de CPU (más fiable en Android).
         globIgnores: ['**/ort.webgpu*'],
         navigateFallback: 'index.html',
+        // Notificaciones push: recibir y gestionar los botones (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         // El modelo de quitar fondos (~40 MB) se descarga la primera vez y se guarda aquí:
         // así el Armario quita fondos sin conexión. Los archivos llevan versión en la URL.
         runtimeCaching: [

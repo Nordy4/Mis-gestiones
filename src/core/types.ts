@@ -73,6 +73,18 @@ export interface ModuleDefinition {
   widget?: ComponentType;
   /** Hook con un dato corto junto al nombre en la barra lateral ("Dentro", "245 €"…). */
   useBadge?: () => ModuleBadge | null;
+  /**
+   * Avisos push que ofrece el módulo (Ajustes → Notificaciones, uno por línea). Qué se manda y
+   * cuándo lo decide la Edge Function `push-reminders` (core/lib/notifications.ts).
+   */
+  notifications?: NotificationTopic[];
+}
+
+export interface NotificationTopic {
+  /** Tema que se guarda en `push_subscriptions.topics` y que filtra la Edge Function. */
+  id: string;
+  label: string;
+  description: string;
 }
 
 export interface ModuleBadge {

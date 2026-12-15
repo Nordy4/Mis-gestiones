@@ -15,6 +15,14 @@ export const trabajoModule: ModuleDefinition = {
   routes: trabajoRoutes,
   widget: TrabajoWidget,
   useBadge: useTrabajoBadge,
+  notifications: [
+    {
+      id: 'trabajo',
+      label: 'Fichar entrada y salida',
+      description:
+        'Aviso al empezar y al acabar la jornada (9:00 y 19:00; viernes 15:00) con un botón para fichar. Mientras estás dentro, la misma notificación sirve para fichar la salida.',
+    },
+  ],
   data: {
     schema: trabajoSchema,
     ...trabajoData,

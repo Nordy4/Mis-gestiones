@@ -14,6 +14,7 @@ import {
 } from '@/core/db/backup';
 import { useSyncStatus } from '@/core/sync/hooks';
 import { SyncSection } from './SyncSection';
+import { NotificationsSection } from './NotificationsSection';
 type Status = { kind: 'ok' | 'error'; text: string } | null;
 
 function formatDateTime(iso: string) {
@@ -46,6 +47,7 @@ export function SettingsScreen() {
     <Screen title="Ajustes" backTo="/">
       <div className="space-y-4">
         <SyncSection />
+        <NotificationsSection />
 
         <section className="rounded-2xl border border-border/60 bg-surface p-4">
           <h2 className="font-semibold">Copia de seguridad</h2>

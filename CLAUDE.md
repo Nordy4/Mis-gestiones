@@ -294,6 +294,32 @@ que un módulo nuevo se sincroniza solo, sin código extra.
   `GEMINI_API_KEY`, `ORS_API_KEY` y opcional `GEMINI_MODEL` (por defecto `gemini-flash-latest`).
   Cliente: `data/aiRoute.ts`. La ruta solo se guarda si pulsas «Guardar ruta» (nombre + enlace).
 
+### Notificaciones push — `src/core/lib/notifications.ts`
+
+- **Web Push con VAPID**. Clave pública en `notifications.ts` y en la Edge Function; la privada solo
+  en el secreto `VAPID_PRIVATE_KEY` de Supabase (nunca en Git).
+- Cada módulo declara sus avisos en `ModuleDefinition.notifications` (`{ id, label, description }`);
+  Ajustes → Notificaciones (`pages/NotificationsSection.tsx`) pinta un interruptor por aviso y
+  «Probar notificación». Activar pide permiso, suscribe y guarda la fila en `push_subscriptions`
+  (`endpoint`, claves, `topics`, `time_zone`); los temas activos de este dispositivo van en
+  `core_meta` (`push:topics`). Al abrir la app se vuelve a guardar (`refreshPushSubscription`).
+  Requiere sesión iniciada y la PWA con service worker (no funciona en `npm run dev`).
+- **Envío**: pg_cron (job `push-reminders`, cada 15 min) → Edge Function `push-reminders`
+  (**sin JWT en la puerta**: comprueba el token de Vault `push_cron_token` con `push_cron_token_ok`, o
+  la sesión del usuario con `auth.getUser` en el modo `test`). Decide qué toca por la hora local de
+  cada suscripción y borra las caducadas (404/410).
+- **Service worker**: `public/push-sw.js` (JS plano, lo carga el `sw.js` de Workbox con
+  `workbox.importScripts`). Muestra el aviso y, al tocarlo, abre/enfoca la app; si ya está abierta
+  le manda `mi-vida:navigate` (`listenNotificationNavigation` cambia el hash).
+- **Trabajo** (`trabajo/lib/clockNotification.ts`, petición del usuario): **una sola notificación**
+  (tag `trabajo-fichar`) que sirve para entrar y salir. A las 9:00 (si hoy no ha fichado) llega
+  «Hora de fichar la entrada» con botón «Fichar entrada»; al fichar la entrada la app la deja como
+  «Estás trabajando» (silenciosa) con «Fichar salida»; a la hora de salida (19:00 L–J, 15:00 V; solo
+  si sigue dentro) el servidor la sustituye con sonido. El botón abre `#/trabajo?fichar=entrada|salida`
+  y `ClockScreen` ficha (si ya estabas en ese estado, solo lo avisa). El `tick` quita la notificación
+  si ya no corresponde. **El horario está repetido en la Edge Function**: si cambias
+  `lib/schedule.ts`, cambia también `workSchedule` en `supabase/functions/push-reminders`.
+
 ### Archivos (fotos) — `src/core/sync/files.ts`
 
 - Los registros guardan solo el **id** del archivo; el contenido va en la tabla `core_files`
