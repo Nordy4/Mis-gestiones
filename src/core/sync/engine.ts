@@ -266,7 +266,22 @@ export function syncNow(): Promise<void> {
 let debounce: ReturnType<typeof setTimeout> | undefined;
 function scheduleSync(delayMs = 2000) {
   clearTimeout(debounce);
-  debounce = setTimeout(() => void syncNow(), delayMs);
+  debounce = setTimeout(() => {
+    debounce = undefined;
+    void syncNow();
+  }, delayMs);
+}
+
+/**
+ * Al salir de la app, sube ya lo pendiente: si no, un cambio hecho justo antes de cerrarla (p. ej.
+ * fichar desde la notificación) no llega a la nube hasta la próxima vez que se abra, y el servidor
+ * (avisos push) no lo ve.
+ */
+function flushPendingSync() {
+  if (debounce === undefined) return;
+  clearTimeout(debounce);
+  debounce = undefined;
+  void syncNow();
 }
 
 let started = false;
@@ -291,7 +306,9 @@ export function startSync() {
   window.addEventListener('online', () => scheduleSync(500));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') scheduleSync(500);
+    else flushPendingSync();
   });
+  window.addEventListener('pagehide', flushPendingSync);
   setInterval(() => {
     if (document.visibilityState === 'visible') void syncNow();
   }, 5 * 60_000);

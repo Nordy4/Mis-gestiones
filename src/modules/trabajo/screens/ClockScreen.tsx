@@ -5,6 +5,7 @@ import { Screen } from '@/core/components/Screen';
 import { Button } from '@/core/components/Button';
 import { ConfirmSheet } from '@/core/components/Sheet';
 import { formatDateLong, todayKey } from '@/core/lib/format';
+import { syncNow } from '@/core/sync/engine';
 import { trabajoRepo, useAllShifts, useOpenShift, useShifts } from '../data/hooks';
 import type { Shift } from '../data/types';
 import { ShiftList } from '../components/ShiftList';
@@ -41,6 +42,8 @@ async function clockInNow(setMessage: (m: Message) => void) {
   try {
     const s = await trabajoRepo.clockIn();
     setMessage({ kind: 'ok', text: `Entrada fichada a las ${timeOf(s.startAt)}.` });
+    // Ya mismo a la nube: el aviso de salida (servidor) solo llega si sabe que estás dentro.
+    void syncNow();
     void showInsideNotification(s);
   } catch (e) {
     setMessage({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
@@ -54,6 +57,7 @@ async function clockOutNow(setMessage: (m: Message) => void) {
     return;
   }
   await trabajoRepo.clockOut(open.id);
+  void syncNow();
   setMessage({ kind: 'ok', text: `Salida fichada a las ${timeOf(new Date().toISOString())}. Puedes corregirla tocando el registro.` });
   void reconcileClockNotification(null);
 }
