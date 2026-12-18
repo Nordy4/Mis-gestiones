@@ -304,10 +304,14 @@ que un módulo nuevo se sincroniza solo, sin código extra.
   (`endpoint`, claves, `topics`, `time_zone`); los temas activos de este dispositivo van en
   `core_meta` (`push:topics`). Al abrir la app se vuelve a guardar (`refreshPushSubscription`).
   Requiere sesión iniciada y la PWA con service worker (no funciona en `npm run dev`).
-- **Envío**: pg_cron (job `push-reminders`, cada 15 min) → Edge Function `push-reminders`
+- **Envío**: pg_cron (job `push-reminders`, cada 5 min) → Edge Function `push-reminders`
   (**sin JWT en la puerta**: comprueba el token de Vault `push_cron_token` con `push_cron_token_ok`, o
   la sesión del usuario con `auth.getUser` en el modo `test`). Decide qué toca por la hora local de
-  cada suscripción y borra las caducadas (404/410).
+  cada suscripción y borra las caducadas (404/410). La función a veces falla al arrancar (503
+  `connection timeout`): por eso cada aviso se puede mandar hasta **1 h después** de su hora y la
+  tabla `push_sent` (`trabajo:entrada:<día>`) evita repetirlo.
+- El servidor decide con lo que hay **en la nube**: al fichar, la app sincroniza al momento y al
+  salir de la app (`flushPendingSync` en `engine.ts`); si no, el aviso de salida no sabe que estás dentro.
 - **Service worker**: `public/push-sw.js` (JS plano, lo carga el `sw.js` de Workbox con
   `workbox.importScripts`). Muestra el aviso y, al tocarlo, abre/enfoca la app; si ya está abierta
   le manda `mi-vida:navigate` (`listenNotificationNavigation` cambia el hash).

@@ -2,7 +2,7 @@
 // Envía las notificaciones push de la app (Web Push con VAPID).
 //
 // Dos formas de llamarla (POST, JSON):
-//  - { "mode": "cron" }: la llama pg_cron cada 15 min (job `push-reminders`, ver supabase/schema.sql)
+//  - { "mode": "cron" }: la llama pg_cron cada 5 min (job `push-reminders`, ver supabase/schema.sql)
 //    con el token de Vault `push_cron_token` en Authorization. Manda los recordatorios que tocan.
 //  - { "mode": "test" }: desde la app (Ajustes → Notificaciones → Probar), con la sesión del
 //    usuario. Le manda ya el aviso de fichaje que le tocaría ahora (entrada o salida).
@@ -24,8 +24,12 @@ const VAPID_PUBLIC_KEY = 'BHCa709mDhlEy_VU5Cy6Fw_Ln0Clk-Yrcd548DvjSWRp1DkqRYs84B
 const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 const VAPID_SUBJECT = 'https://nordy4.github.io/Mis-gestiones/';
 
-/** Cada cuánto llama pg_cron (min). Un aviso se manda si su hora cae en el último intervalo. */
-const CRON_WINDOW_MIN = 15;
+/**
+ * Un aviso se puede mandar hasta esta cantidad de minutos después de su hora. pg_cron llama cada
+ * 5 min y a veces la llamada falla (503 al arrancar la función): así la siguiente lo reintenta.
+ * `push_sent` evita repetirlo una vez enviado.
+ */
+const LATE_WINDOW_MIN = 60;
 
 const ALLOWED_ORIGINS = new Set([
   'https://nordy4.github.io',
@@ -154,28 +158,46 @@ function salidaPayload(open: Shift, tz: string): PushPayload {
   };
 }
 
+/** ¿Ya se mandó este aviso (clave `trabajo:entrada:2026-12-18`) a este usuario? */
+async function alreadySent(userId: string, key: string): Promise<boolean> {
+  const { data, error } = await admin.from('push_sent').select('key').eq('user_id', userId).eq('key', key).maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+interface Reminder {
+  payload: PushPayload;
+  /** Clave en push_sent (null en las pruebas: no se apuntan). */
+  sentKey: string | null;
+}
+
 /**
  * Aviso de fichaje que toca para un usuario.
- * - cron: solo a la hora de entrada (si hoy aún no ha fichado) o de salida (si sigue dentro).
+ * - cron: desde la hora de entrada (si hoy aún no ha fichado) o de salida (si sigue dentro) hasta
+ *   LATE_WINDOW_MIN después, una sola vez al día cada uno.
  * - test: el que tocaría ahora mismo, sin mirar la hora.
  */
-async function trabajoReminder(userId: string, tz: string, mode: 'cron' | 'test'): Promise<PushPayload | null> {
+async function trabajoReminder(userId: string, tz: string, mode: 'cron' | 'test'): Promise<Reminder | null> {
   const now = localNow(tz);
   if (mode === 'test') {
     const { open } = await workState(userId, now.date);
-    return open ? salidaPayload(open, tz) : entradaPayload();
+    return { payload: open ? salidaPayload(open, tz) : entradaPayload(), sentKey: null };
   }
   const schedule = workSchedule(now.weekday);
   if (!schedule) return null;
-  const due = (t: number) => t <= now.minutes && t > now.minutes - CRON_WINDOW_MIN;
+  const due = (t: number) => t <= now.minutes && t > now.minutes - LATE_WINDOW_MIN;
   if (due(schedule.start)) {
+    const sentKey = `trabajo:entrada:${now.date}`;
+    if (await alreadySent(userId, sentKey)) return null;
     const { open, todayCount } = await workState(userId, now.date);
-    return open || todayCount > 0 ? null : entradaPayload();
+    return open || todayCount > 0 ? null : { payload: entradaPayload(), sentKey };
   }
   if (due(schedule.end)) {
+    const sentKey = `trabajo:salida:${now.date}`;
+    if (await alreadySent(userId, sentKey)) return null;
     // Sin tramo abierto: ya fichó la salida o no ha trabajado hoy (vacaciones, festivo).
     const { open } = await workState(userId, now.date);
-    return open ? salidaPayload(open, tz) : null;
+    return open ? { payload: salidaPayload(open, tz), sentKey } : null;
   }
   return null;
 }
@@ -207,23 +229,35 @@ async function run(mode: 'cron' | 'test', userId?: string) {
   const subs = (data ?? []) as Subscription[];
 
   // Un cálculo por usuario y zona horaria (puede tener varios dispositivos).
-  const cache = new Map<string, Promise<PushPayload | null>>();
+  const cache = new Map<string, Promise<Reminder | null>>();
+  // Avisos enviados al menos a un dispositivo: se apuntan en push_sent para no repetirlos.
+  const delivered = new Map<string, { user_id: string; key: string }>();
   const result = { sent: 0, removed: 0, failed: 0, skipped: 0 };
   for (const sub of subs) {
     const tz = validZone(sub.time_zone);
     const key = `${sub.user_id}|${tz}`;
     if (!cache.has(key)) cache.set(key, trabajoReminder(sub.user_id, tz, mode));
-    const payload = await cache.get(key)!;
-    if (!payload) {
+    const reminder = await cache.get(key)!;
+    if (!reminder) {
       result.skipped++;
       continue;
     }
-    const outcome = await send(sub, payload);
-    if (outcome === 'ok') result.sent++;
-    else if (outcome === 'gone') {
+    const outcome = await send(sub, reminder.payload);
+    if (outcome === 'ok') {
+      result.sent++;
+      if (reminder.sentKey) delivered.set(`${sub.user_id}|${reminder.sentKey}`, { user_id: sub.user_id, key: reminder.sentKey });
+    } else if (outcome === 'gone') {
       result.removed++;
       await admin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
     } else result.failed++;
+  }
+  if (delivered.size) {
+    const { error: sentError } = await admin.from('push_sent').upsert([...delivered.values()], { onConflict: 'user_id,key' });
+    if (sentError) console.error('[push_sent]', sentError.message);
+  }
+  if (mode === 'cron') {
+    // Limpieza: las marcas solo hacen falta el mismo día; se guardan una semana.
+    await admin.from('push_sent').delete().lt('sent_at', new Date(Date.now() - 7 * 86_400_000).toISOString());
   }
   return result;
 }

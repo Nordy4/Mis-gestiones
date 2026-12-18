@@ -146,7 +146,18 @@ create policy "push_subscriptions: solo el dueño" on public.push_subscriptions
 revoke all on public.push_subscriptions from anon;
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 
--- Recordatorios programados: pg_cron llama cada 15 min a la Edge Function push-reminders
+-- Avisos ya enviados (clave 'trabajo:entrada:2026-12-18'): push-reminders reintenta hasta 1 h
+-- después de la hora si una llamada falla, y esto evita repetirlos. Solo service_role.
+create table if not exists public.push_sent (
+  user_id uuid        not null references auth.users (id) on delete cascade,
+  key     text        not null check (length(key) <= 100),
+  sent_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table public.push_sent enable row level security;
+revoke all on public.push_sent from anon, authenticated;
+
+-- Recordatorios programados: pg_cron llama cada 5 min a la Edge Function push-reminders
 -- (que decide qué toca según la hora local de cada dispositivo). Se autentica con un token
 -- aleatorio guardado en Vault; la función lo comprueba con push_cron_token_ok (solo service_role).
 create extension if not exists pg_cron;
@@ -175,7 +186,7 @@ grant execute on function public.push_cron_token_ok(text) to service_role;
 
 select cron.schedule(
   'push-reminders',
-  '*/15 * * * *',
+  '*/5 * * * *',
   $cron$
   select net.http_post(
     url := 'https://qakodusxnrwkersrvgxt.supabase.co/functions/v1/push-reminders',
